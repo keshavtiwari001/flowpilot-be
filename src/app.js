@@ -2,6 +2,7 @@ import express from "express";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { env as defaultEnv } from "./config/env.js";
+import { createCorsMiddleware } from "./middleware/cors.js";
 import { createOriginCheck } from "./middleware/originCheck.js";
 import { sanitizeMongo } from "./middleware/sanitizeMongo.js";
 import { createAuthMiddleware } from "./middleware/auth.js";
@@ -53,7 +54,16 @@ export function createApp(config = defaultEnv, deps = {}) {
   app.disable("x-powered-by");
   app.set("trust proxy", 1);
 
+  const allowedOrigins = Array.from(
+    new Set([
+      config.appOrigin,
+      new URL(config.API_URL).origin,
+      "https://flowpilot-fe.vercel.app",
+    ])
+  );
+
   app.use(helmet());
+  app.use(createCorsMiddleware(allowedOrigins));
   app.use(cookieParser());
 
   app.use(
@@ -69,7 +79,6 @@ export function createApp(config = defaultEnv, deps = {}) {
 
   app.use(sanitizeMongo);
 
-  const allowedOrigins = [config.appOrigin, new URL(config.API_URL).origin];
   app.use(
     createOriginCheck(allowedOrigins, {
       exemptPrefixes: ["/api/webhooks/"],
